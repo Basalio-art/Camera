@@ -6,9 +6,17 @@ import {
   useMicrophonePermissions,
 } from 'expo-camera';
 import * as MediaLibrary from 'expo-media-library';
+import { router } from 'expo-router';
 import { RefreshCcw } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
-import { Button, Image, Text, TouchableOpacity, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Button,
+  Image,
+  Pressable,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   withTiming,
@@ -16,12 +24,7 @@ import Animated, {
 
 const shutterMp3 = require('@/assets/sound/shutter.mp3');
 
-type ImageUri = {
-  front: string | undefined;
-  back: string | undefined;
-};
-
-export default function Index() {
+export default function Home() {
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [micStatus, requestMicPermission] = useMicrophonePermissions();
   const [mediaPermissionResponse, requestMediaPermission] =
@@ -30,15 +33,11 @@ export default function Index() {
       granularPermissions: ['photo', 'video'],
     });
 
-  requestMicPermission();
-
   const shutterSound = useAudioPlayer(shutterMp3);
 
-  const [image, setImage] = useState<ImageUri>({
-    front: undefined,
-    back: undefined,
-  });
-
+  const [capturedImage, setCapturedImage] = useState<string | undefined>(
+    undefined,
+  );
   const [cameraFacing, setCameraFacing] = useState<CameraType>('back');
   const [cameraReady, setCameraReady] = useState<boolean>(false);
   const [takePrankShot, setTakePrankShot] = useState<boolean>(false);
@@ -60,10 +59,10 @@ export default function Index() {
     setCameraFacing((facing) => (facing === 'back' ? 'front' : 'back'));
   };
 
-  const playShutter = () => {
+  const playShutter = useCallback(() => {
     shutterSound.seekTo(0);
     shutterSound.play();
-  };
+  }, [shutterSound]);
 
   const capturePhoto = async () => {
     if (!CameraViewRef.current || !cameraReady || captureLock.current) return;
@@ -79,15 +78,13 @@ export default function Index() {
         skipProcessing: true,
         quality: 0.5,
       });
-      console.log(cameraFacing);
-      if (cameraFacing === 'front') playShutter();
 
       if (!photo) return;
 
-      setImage((prev) => ({
-        ...prev,
-        [cameraFacing]: photo.uri,
-      }));
+      if (cameraFacing === 'front') {
+        playShutter();
+        setCapturedImage(photo.uri);
+      }
 
       if (cameraFacing === 'back') {
         setTakePrankShot(true);
@@ -99,6 +96,11 @@ export default function Index() {
       captureLock.current = false;
       setIsCapturing(false);
     }
+  };
+
+  const allowGallery = async () => {
+    const result = await requestMediaPermission();
+    router.push('/gallary');
   };
 
   useEffect(() => {
@@ -115,15 +117,11 @@ export default function Index() {
         const front = await CameraViewRef.current.takePictureAsync({
           shutterSound: false,
         });
-        setApplySteadyMsg(false);
         playShutter();
+        setApplySteadyMsg(false);
+        setCapturedImage(front.uri);
 
         if (!front) return;
-
-        setImage((prev) => ({
-          ...prev,
-          front: front.uri,
-        }));
 
         toggleCamera();
       } catch (error) {
@@ -135,9 +133,9 @@ export default function Index() {
     };
 
     prankShot();
-  }, [cameraReady, takePrankShot]);
+  }, [cameraReady, takePrankShot, playShutter]);
 
-  if (!cameraPermission || !micStatus) {
+  if (!cameraPermission || !micStatus || !mediaPermissionResponse) {
     return <View className='flex-1 bg-black' />;
   }
 
@@ -175,7 +173,6 @@ export default function Index() {
         style={{ flex: 1 }}
         ratio='16:9'
         pictureSize='1280x720'
-        autofocus='off'
         facing={cameraFacing}
         animateShutter={cameraFacing === 'back' ? false : true}
         onCameraReady={() => setCameraReady(true)}
@@ -190,37 +187,32 @@ export default function Index() {
         </View>
       )}
 
-      <Animated.View style={animatedStyle}>
+      <View className='absolute left-0 w-full bottom-20 flex-row items-center justify-around'>
+        <Pressable
+          className='aspect-square w-14 bg-[#151515] border border-white rounded-full overflow-hidden'
+          onPress={allowGallery}
+        >
+          <Image className='flex-1' source={{ uri: capturedImage }} />
+        </Pressable>
+
+        <Animated.View style={animatedStyle}>
+          <TouchableOpacity
+            className='aspect-square h-20 items-center justify-center rounded-full border-4 border-white'
+            onPress={capturePhoto}
+            disabled={!cameraReady || isCapturing}
+          >
+            <View className='h-5/6 aspect-square rounded-full border-2 border-spacing-5 border-yellow-400' />
+          </TouchableOpacity>
+        </Animated.View>
+
         <TouchableOpacity
-          className='absolute bottom-20 left-1/2 aspect-square h-20 -translate-x-1/2 items-center justify-center rounded-full border-4 border-white'
-          onPress={capturePhoto}
+          className='p-4 rounded-full w-14 aspect-square border-transparent bg-[#00000080]'
+          onPress={toggleCamera}
           disabled={!cameraReady || isCapturing}
         >
-          <View className='h-5/6 aspect-square rounded-full border-2 border-spacing-5 border-yellow-400' />
+          <RefreshCcw size={20} color='white' strokeWidth={1} />
         </TouchableOpacity>
-      </Animated.View>
-
-      <TouchableOpacity
-        className='absolute right-[4rem] bottom-24 p-4 rounded-full bg-[#00000080]'
-        onPress={toggleCamera}
-        disabled={!cameraReady || isCapturing}
-      >
-        <RefreshCcw size={20} color='white' strokeWidth={2} />
-      </TouchableOpacity>
-
-      {image.front && (
-        <Image
-          className='absolute top-10 right-10 w-20 h-28 aspect-video'
-          source={{ uri: image.front }}
-        />
-      )}
-
-      {image.back && (
-        <Image
-          className='absolute top-10 left-10 w-20 h-28 aspect-video'
-          source={{ uri: image.back }}
-        />
-      )}
+      </View>
     </View>
   );
 }
