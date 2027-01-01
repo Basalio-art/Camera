@@ -14,7 +14,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-const shutterMp3 = require('../assets/sound/shutter.mp3');
+const shutterMp3 = require('@/assets/sound/shutter.mp3');
 
 type ImageUri = {
   front: string | undefined;
