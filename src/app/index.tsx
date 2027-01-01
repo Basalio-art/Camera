@@ -30,6 +30,8 @@ export default function Index() {
       granularPermissions: ['photo', 'video'],
     });
 
+  requestMicPermission();
+
   const shutterSound = useAudioPlayer(shutterMp3);
 
   const [image, setImage] = useState<ImageUri>({
