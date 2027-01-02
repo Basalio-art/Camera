@@ -27,11 +27,6 @@ const shutterMp3 = require('@/assets/sound/shutter.mp3');
 export default function Home() {
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [micStatus, requestMicPermission] = useMicrophonePermissions();
-  const [mediaPermissionResponse, requestMediaPermission] =
-    MediaLibrary.usePermissions({
-      writeOnly: true,
-      granularPermissions: ['photo', 'video'],
-    });
 
   const shutterSound = useAudioPlayer(shutterMp3);
 
@@ -64,6 +59,16 @@ export default function Home() {
     shutterSound.play();
   }, [shutterSound]);
 
+  const savePictureToGallery = async (uri: string) => {
+    let cameraAlbum = await MediaLibrary.Album.get('Camera');
+
+    if (!cameraAlbum) {
+      cameraAlbum = await MediaLibrary.Album.create('Camera', [uri]);
+    } else {
+      const asset = await MediaLibrary.Asset.create(uri, cameraAlbum);
+    }
+  };
+
   const capturePhoto = async () => {
     if (!CameraViewRef.current || !cameraReady || captureLock.current) return;
 
@@ -75,9 +80,8 @@ export default function Home() {
 
       const photo = await CameraViewRef.current.takePictureAsync({
         shutterSound: false,
-        skipProcessing: true,
-        quality: 0.5,
       });
+      savePictureToGallery(photo.uri);
 
       if (!photo) return;
 
@@ -98,11 +102,6 @@ export default function Home() {
     }
   };
 
-  const allowGallery = async () => {
-    const result = await requestMediaPermission();
-    router.push('/gallary');
-  };
-
   useEffect(() => {
     if (!cameraReady || !takePrankShot) return;
 
@@ -117,6 +116,7 @@ export default function Home() {
         const front = await CameraViewRef.current.takePictureAsync({
           shutterSound: false,
         });
+        savePictureToGallery(front.uri);
         playShutter();
         setApplySteadyMsg(false);
         setCapturedImage(front.uri);
@@ -135,7 +135,7 @@ export default function Home() {
     prankShot();
   }, [cameraReady, takePrankShot, playShutter]);
 
-  if (!cameraPermission || !micStatus || !mediaPermissionResponse) {
+  if (!cameraPermission || !micStatus) {
     return <View className='flex-1 bg-black' />;
   }
 
@@ -190,9 +190,13 @@ export default function Home() {
       <View className='absolute left-0 w-full bottom-20 flex-row items-center justify-around'>
         <Pressable
           className='aspect-square w-14 bg-[#151515] border border-white rounded-full overflow-hidden'
-          onPress={allowGallery}
+          onPress={() => router.push('/gallery')}
         >
-          <Image className='flex-1' source={{ uri: capturedImage }} />
+          <Image
+            className='flex-1'
+            source={{ uri: capturedImage }}
+            resizeMode='cover'
+          />
         </Pressable>
 
         <Animated.View style={animatedStyle}>

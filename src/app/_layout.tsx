@@ -5,7 +5,8 @@ export default function RootLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name='index'></Stack.Screen>
-      <Stack.Screen name='gallary'></Stack.Screen>
+
+      <Stack.Screen name='gallery'></Stack.Screen>
     </Stack>
   );
 }
